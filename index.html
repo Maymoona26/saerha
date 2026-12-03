@@ -10,6 +10,13 @@
 <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
 <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
 <script src="https://unpkg.com/@babel/standalone/babel.min.js" crossorigin></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js" crossorigin></script>
+<script>
+  // مفتاح anon عام بطبيعته ومصمَّم للمتصفح؛ حماية البيانات تعتمد على
+  // سياسات RLS في supabase/schema.sql وليس على إخفاء هذا المفتاح.
+  const SUPABASE_URL = 'https://vnzjywjohmtqztohulrf.supabase.co';
+  const SUPABASE_ANON_KEY = 'sb_publishable_6vV26heBsxIoimk-6KaWig_euHKn2Af';
+</script>
 <style>
   :root {
     --purple-900: #2e1065;
@@ -260,13 +267,100 @@
   }
 
   .foot { text-align: center; margin-top: 38px; font-size: 12.5px; color: var(--muted); }
+
+  /* ---------- Auth ---------- */
+  .auth-shell { max-width: 430px; margin: 0 auto; padding: 56px 20px 64px; }
+  .auth-card { margin-top: 26px; }
+  .auth-tabs {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 5px;
+    background: var(--purple-50); border-radius: 13px; padding: 5px; margin-bottom: 22px;
+  }
+  .auth-tab {
+    font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+    padding: 10px; border-radius: 9px; border: 0; background: transparent; color: var(--muted);
+    transition: background .15s, color .15s;
+  }
+  .auth-tab.on { background: #fff; color: var(--purple-700); box-shadow: 0 2px 7px rgba(46, 16, 101, .09); }
+
+  .alert {
+    margin-bottom: 18px; padding: 12px 14px; border-radius: 12px;
+    font-size: 13px; line-height: 1.7; border: 1px solid;
+  }
+  .alert-bad { background: #fff5f5; border-color: #fbd5d5; color: #991b1b; }
+  .alert-good { background: #f0fdf4; border-color: #bbf7d0; color: #166534; }
+
+  .btn[disabled] { opacity: .6; cursor: not-allowed; }
+
+  /* ---------- Account bar ---------- */
+  .account {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    background: #fff; border: 1px solid var(--line); border-radius: 14px;
+    padding: 10px 12px 10px 10px; margin-bottom: 26px;
+  }
+  .account-who { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .avatar {
+    width: 34px; height: 34px; flex: none; border-radius: 10px;
+    background: var(--purple-100); color: var(--purple-700);
+    display: grid; place-items: center; font-size: 15px; font-weight: 700; text-transform: uppercase;
+  }
+  .account-mail {
+    font-size: 13.5px; font-weight: 600; direction: ltr; text-align: right;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .btn-sm {
+    font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap;
+    padding: 9px 14px; border-radius: 10px; border: 1.5px solid var(--line);
+    background: #fff; color: var(--muted); transition: all .15s;
+  }
+  .btn-sm:hover { border-color: var(--purple-300); color: var(--purple-700); }
+  .btn-sm[disabled] { opacity: .6; cursor: not-allowed; }
+
+  /* ---------- Saved quotes ---------- */
+  .saved-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 18px; }
+  .count {
+    background: var(--purple-50); color: var(--purple-700); border: 1px solid var(--purple-100);
+    border-radius: 999px; padding: 3px 10px; font-size: 12.5px; font-weight: 700;
+  }
+  .saved-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 13px 0; border-bottom: 1px dashed var(--line);
+  }
+  .saved-item:last-child { border-bottom: 0; padding-bottom: 0; }
+  .saved-main { min-width: 0; }
+  .saved-name {
+    font-size: 14.5px; font-weight: 600; margin-bottom: 3px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .saved-meta { font-size: 12px; color: var(--muted); }
+  .saved-side { display: flex; align-items: center; gap: 10px; flex: none; }
+  .saved-price { font-size: 15px; font-weight: 700; color: var(--purple-700); font-variant-numeric: tabular-nums; }
+  .icon-btn {
+    font-family: inherit; font-size: 16px; line-height: 1; cursor: pointer;
+    width: 32px; height: 32px; border-radius: 9px; border: 1.5px solid var(--line);
+    background: #fff; color: var(--muted); transition: all .15s;
+  }
+  .icon-btn:hover { border-color: #fbd5d5; background: #fff5f5; color: var(--danger); }
+  .icon-btn[disabled] { opacity: .5; cursor: not-allowed; }
+  .saved-empty { font-size: 13.5px; color: var(--muted); line-height: 1.8; margin: 0; }
 </style>
 </head>
 <body>
 <div id="root"></div>
 
 <script type="text/jsx" id="app-source">
-const { useState, useMemo } = React;
+const { useState, useMemo, useEffect, useCallback } = React;
+
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+const AUTH_MESSAGES = {
+  'Invalid login credentials': 'البريد الإلكتروني أو كلمة المرور غير صحيحة.',
+  'Email not confirmed': 'لم تُفعّل بريدك بعد. افتح رسالة التأكيد المرسلة إليك.',
+  'User already registered': 'هذا البريد مسجّل مسبقًا. سجّل الدخول بدلًا من إنشاء حساب.',
+  'Password should be at least 6 characters': 'كلمة المرور يجب ألا تقل عن ٦ أحرف.',
+};
+
+const arabicError = (err) =>
+  AUTH_MESSAGES[err.message] || err.message || 'تعذّر إتمام العملية. حاول مرة أخرى.';
 
 const MONEY = new Intl.NumberFormat('ar-SA', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const money = (n) => MONEY.format(n);
@@ -332,6 +426,178 @@ function Field({ id, label, hint, unit, error, ...rest }) {
   );
 }
 
+function Brand() {
+  return (
+    <div className="logo">
+      <span className="logo-mark">﷼</span>
+      <span className="logo-name">سعّرها</span>
+    </div>
+  );
+}
+
+function AuthScreen() {
+  const [mode, setMode] = useState('signin');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const switchMode = (next) => {
+    setMode(next);
+    setError('');
+    setNotice('');
+  };
+
+  const submit = async (ev) => {
+    ev.preventDefault();
+    setError('');
+    setNotice('');
+
+    if (!email.trim()) return setError('أدخل بريدك الإلكتروني.');
+    if (password.length < 6) return setError('كلمة المرور يجب ألا تقل عن ٦ أحرف.');
+
+    setBusy(true);
+    const creds = { email: email.trim(), password };
+    const { data, error: err } =
+      mode === 'signin'
+        ? await db.auth.signInWithPassword(creds)
+        : await db.auth.signUp(creds);
+    setBusy(false);
+
+    if (err) return setError(arabicError(err));
+
+    // التسجيل مع تفعيل البريد يعيد مستخدمًا بلا جلسة حتى يضغط رابط التأكيد.
+    if (mode === 'signup' && !data.session) {
+      setNotice('أنشئ حسابك. أرسلنا رسالة تأكيد إلى بريدك — افتحها ثم سجّل الدخول.');
+      setPassword('');
+    }
+  };
+
+  return (
+    <div className="auth-shell">
+      <header className="head" style={{ marginBottom: 0 }}>
+        <Brand />
+        <h1 style={{ fontSize: 26 }}>سجّل دخولك إلى <span>سعّرها</span></h1>
+        <p style={{ fontSize: 14.5 }}>احسب أسعار خدماتك واحفظ تسعيراتك للرجوع إليها لاحقًا.</p>
+      </header>
+
+      <form className="card auth-card" onSubmit={submit} noValidate>
+        <div className="auth-tabs">
+          <button
+            type="button"
+            className={'auth-tab' + (mode === 'signin' ? ' on' : '')}
+            onClick={() => switchMode('signin')}
+          >تسجيل الدخول</button>
+          <button
+            type="button"
+            className={'auth-tab' + (mode === 'signup' ? ' on' : '')}
+            onClick={() => switchMode('signup')}
+          >حساب جديد</button>
+        </div>
+
+        {error && <div className="alert alert-bad">{error}</div>}
+        {notice && <div className="alert alert-good">{notice}</div>}
+
+        <div className="field">
+          <label htmlFor="email">البريد الإلكتروني</label>
+          <input
+            id="email"
+            type="text"
+            dir="ltr"
+            autoComplete="email"
+            placeholder="name@example.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </div>
+
+        <div className="field">
+          <label htmlFor="password">كلمة المرور <span className="hint">— ٦ أحرف على الأقل</span></label>
+          <input
+            id="password"
+            type="password"
+            dir="ltr"
+            autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
+            placeholder="••••••••"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+        </div>
+
+        <div className="actions">
+          <button type="submit" className="btn btn-primary" disabled={busy}>
+            {busy ? 'جارٍ…' : mode === 'signin' ? 'دخول' : 'إنشاء الحساب'}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+function AccountBar({ email }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="account">
+      <div className="account-who">
+        <span className="avatar">{email.charAt(0)}</span>
+        <span className="account-mail">{email}</span>
+      </div>
+      <button
+        className="btn-sm"
+        disabled={busy}
+        onClick={async () => { setBusy(true); await db.auth.signOut(); }}
+      >تسجيل الخروج</button>
+    </div>
+  );
+}
+
+function SavedQuotes({ items, loading, error, onDelete }) {
+  return (
+    <div className="card">
+      <div className="saved-head">
+        <div className="card-title" style={{ marginBottom: 0 }}>
+          <span className="step">٣</span>
+          <b>تسعيراتي المحفوظة</b>
+        </div>
+        {items.length > 0 && <span className="count">{pct(items.length)}</span>}
+      </div>
+
+      {error && <div className="alert alert-bad">{error}</div>}
+
+      {loading ? (
+        <p className="saved-empty">جارٍ تحميل التسعيرات…</p>
+      ) : items.length === 0 ? (
+        <p className="saved-empty">لم تحفظ أي تسعيرة بعد. احسب سعرًا ثم اضغط «احفظ التسعيرة».</p>
+      ) : (
+        items.map((q) => {
+          const r = compute({ hours: q.hours, rate: q.hourly_rate, extra: q.extra_costs, margin: q.margin });
+          return (
+            <div className="saved-item" key={q.id}>
+              <div className="saved-main">
+                <div className="saved-name">{q.service}</div>
+                <div className="saved-meta">
+                  هامش {pct(q.margin)}٪ · تكلفة {money(r.totalCost)} ر.س ·{' '}
+                  {new Date(q.created_at).toLocaleDateString('ar-SA')}
+                </div>
+              </div>
+              <div className="saved-side">
+                <span className="saved-price">{money(r.price)}</span>
+                <button
+                  className="icon-btn"
+                  title="حذف التسعيرة"
+                  aria-label={'حذف ' + q.service}
+                  onClick={() => onDelete(q.id)}
+                >×</button>
+              </div>
+            </div>
+          );
+        })
+      )}
+    </div>
+  );
+}
+
 function Empty() {
   return (
     <div className="card empty">
@@ -342,7 +608,7 @@ function Empty() {
   );
 }
 
-function Results({ r, service, margin }) {
+function Results({ r, service, margin, onSave, saveState }) {
   const costShare = Math.max(0, Math.min(100, r.costShare));
   return (
     <React.Fragment>
@@ -400,15 +666,64 @@ function Results({ r, service, margin }) {
         <div className="note">
           يُحسب السعر بمعادلة هامش الربح على سعر البيع: <code>السعر = التكلفة ÷ (1 − الهامش)</code> — وليس نسبة زيادة على التكلفة.
         </div>
+
+        {saveState.error && <div className="alert alert-bad" style={{ marginTop: 16, marginBottom: 0 }}>{saveState.error}</div>}
+
+        <div className="actions">
+          <button type="button" className="btn btn-primary" disabled={saveState.busy} onClick={onSave}>
+            {saveState.busy ? 'جارٍ الحفظ…' : saveState.done ? 'تم الحفظ ✓' : 'احفظ التسعيرة'}
+          </button>
+        </div>
       </div>
     </React.Fragment>
   );
 }
 
-function App() {
+function App({ session }) {
   const [form, setForm] = useState(BLANK);
   const [errors, setErrors] = useState({});
   const [result, setResult] = useState(null);
+  const [saveState, setSaveState] = useState({ busy: false, done: false, error: '' });
+  const [quotes, setQuotes] = useState([]);
+  const [listLoading, setListLoading] = useState(true);
+  const [listError, setListError] = useState('');
+
+  const loadQuotes = useCallback(async () => {
+    const { data, error } = await db
+      .from('quotes')
+      .select('id, service, hours, hourly_rate, extra_costs, margin, created_at')
+      .order('created_at', { ascending: false });
+    setListLoading(false);
+    if (error) return setListError('تعذّر تحميل التسعيرات: ' + error.message);
+    setListError('');
+    setQuotes(data);
+  }, []);
+
+  useEffect(() => { loadQuotes(); }, [loadQuotes]);
+
+  const saveQuote = async () => {
+    setSaveState({ busy: true, done: false, error: '' });
+    const { error } = await db.from('quotes').insert({
+      service: form.service.trim(),
+      hours: Number(form.hours),
+      hourly_rate: Number(form.rate),
+      extra_costs: form.extra === '' ? 0 : Number(form.extra),
+      margin: form.margin,
+    });
+    if (error) return setSaveState({ busy: false, done: false, error: 'تعذّر الحفظ: ' + error.message });
+    setSaveState({ busy: false, done: true, error: '' });
+    loadQuotes();
+  };
+
+  const deleteQuote = async (id) => {
+    const previous = quotes;
+    setQuotes((list) => list.filter((q) => q.id !== id));
+    const { error } = await db.from('quotes').delete().eq('id', id);
+    if (error) {
+      setQuotes(previous);
+      setListError('تعذّر الحذف: ' + error.message);
+    }
+  };
 
   const set = (key) => (ev) => {
     const value = key === 'margin' ? Number(ev.target.value) : ev.target.value;
@@ -418,6 +733,7 @@ function App() {
       const e = validate(next);
       setErrors(e);
       setResult(Object.keys(e).length ? null : compute(next));
+      setSaveState({ busy: false, done: false, error: '' });
     } else if (errors[key]) {
       setErrors((prev) => {
         const copy = { ...prev };
@@ -434,6 +750,7 @@ function App() {
       const e = validate(next);
       setErrors(e);
       setResult(Object.keys(e).length ? null : compute(next));
+      setSaveState({ busy: false, done: false, error: '' });
     }
   };
 
@@ -442,12 +759,14 @@ function App() {
     const e = validate(form);
     setErrors(e);
     setResult(Object.keys(e).length ? null : compute(form));
+    setSaveState({ busy: false, done: false, error: '' });
   };
 
   const reset = () => {
     setForm(BLANK);
     setErrors({});
     setResult(null);
+    setSaveState({ busy: false, done: false, error: '' });
   };
 
   const liveTotal = useMemo(() => {
@@ -459,11 +778,10 @@ function App() {
 
   return (
     <div className="shell">
+      <AccountBar email={session.user.email} />
+
       <header className="head">
-        <div className="logo">
-          <span className="logo-mark">﷼</span>
-          <span className="logo-name">سعّرها</span>
-        </div>
+        <Brand />
         <h1>سعّر خدمتك <span>بثقة</span>، لا بالتخمين</h1>
         <p>أداة بسيطة للمستقلين وأصحاب المشاريع الصغيرة: أدخل تكاليفك وهامش الربح الذي تستهدفه، واحصل فورًا على سعر البيع المقترح وملخص مالي واضح.</p>
       </header>
@@ -574,8 +892,20 @@ function App() {
 
         <div className="result-stack">
           {result
-            ? <Results r={result} service={form.service.trim()} margin={form.margin} />
+            ? <Results
+                r={result}
+                service={form.service.trim()}
+                margin={form.margin}
+                onSave={saveQuote}
+                saveState={saveState}
+              />
             : <Empty />}
+          <SavedQuotes
+            items={quotes}
+            loading={listLoading}
+            error={listError}
+            onDelete={deleteQuote}
+          />
         </div>
       </div>
 
@@ -584,7 +914,25 @@ function App() {
   );
 }
 
-ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+function Root() {
+  const [session, setSession] = useState(null);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    db.auth.getSession().then(({ data }) => {
+      setSession(data.session);
+      setReady(true);
+    });
+    const { data: sub } = db.auth.onAuthStateChange((_event, next) => setSession(next));
+    return () => sub.subscription.unsubscribe();
+  }, []);
+
+  if (!ready) return null;
+  if (!session) return <AuthScreen />;
+  return <App key={session.user.id} session={session} />;
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<Root />);
 </script>
 
 <script>
