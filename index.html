@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>سعّرها — حاسبة تسعير الخدمات</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js" crossorigin></script>
+<style>
+  :root {
+    --purple-900: #2e1065;
+    --purple-700: #5b21b6;
+    --purple-600: #6d28d9;
+    --purple-500: #7c3aed;
+    --purple-300: #c4b5fd;
+    --purple-100: #ede9fe;
+    --purple-50:  #f5f3ff;
+    --ink:        #1e1b32;
+    --muted:      #6b6880;
+    --line:       #e9e5f5;
+    --danger:     #dc2626;
+    --radius:     18px;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body { margin: 0; padding: 0; }
+
+  body {
+    font-family: 'IBM Plex Sans Arabic', system-ui, -apple-system, sans-serif;
+    background:
+      radial-gradient(1100px 520px at 90% -12%, var(--purple-100), transparent 60%),
+      radial-gradient(900px 480px at -10% 110%, #f3e8ff, transparent 60%),
+      #fbfaff;
+    color: var(--ink);
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .shell { max-width: 1120px; margin: 0 auto; padding: 32px 20px 64px; }
+
+  /* ---------- Header ---------- */
+  .head { text-align: center; margin-bottom: 34px; }
+
+  .logo {
+    display: inline-flex; align-items: center; gap: 11px;
+    background: #fff; border: 1px solid var(--line);
+    padding: 9px 18px 9px 14px; border-radius: 999px;
+    box-shadow: 0 6px 22px rgba(109, 40, 217, .08);
+  }
+  .logo-mark {
+    width: 34px; height: 34px; border-radius: 11px;
+    background: linear-gradient(145deg, var(--purple-500), var(--purple-700));
+    color: #fff; font-weight: 700; font-size: 17px;
+    display: grid; place-items: center;
+    box-shadow: 0 5px 14px rgba(124, 58, 237, .4);
+  }
+  .logo-name { font-size: 19px; font-weight: 700; letter-spacing: -.2px; }
+
+  .head h1 {
+    font-size: clamp(26px, 5vw, 38px);
+    margin: 20px 0 10px; font-weight: 700; letter-spacing: -.6px;
+  }
+  .head h1 span { color: var(--purple-600); }
+  .head p { margin: 0 auto; max-width: 560px; color: var(--muted); font-size: 15.5px; line-height: 1.75; }
+
+  /* ---------- Layout ---------- */
+  .grid { display: grid; grid-template-columns: 1.08fr .92fr; gap: 22px; align-items: start; }
+  .grid > * { min-width: 0; }
+  @media (max-width: 880px) { .grid { grid-template-columns: 1fr; } }
+
+  .card {
+    background: #fff; border: 1px solid var(--line);
+    border-radius: var(--radius); padding: 26px;
+    box-shadow: 0 10px 34px rgba(46, 16, 101, .06);
+  }
+
+  .card-title { display: flex; align-items: center; gap: 10px; margin-bottom: 22px; }
+  .card-title b { font-size: 17px; font-weight: 700; }
+  .step {
+    width: 28px; height: 28px; flex: none; border-radius: 9px;
+    background: var(--purple-100); color: var(--purple-700);
+    display: grid; place-items: center; font-size: 14px; font-weight: 700;
+  }
+
+  /* ---------- Form ---------- */
+  .field { margin-bottom: 18px; }
+  .field:last-of-type { margin-bottom: 0; }
+
+  label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 8px; }
+  .hint { font-weight: 400; color: var(--muted); font-size: 12.5px; }
+
+  .input-wrap { position: relative; display: block; }
+
+  input[type="text"], input[type="number"] {
+    width: 100%; font-family: inherit; font-size: 15px; color: var(--ink);
+    padding: 13px 15px; border: 1.5px solid var(--line); border-radius: 13px;
+    background: #fdfcff; transition: border-color .16s, box-shadow .16s, background .16s;
+  }
+  input:focus {
+    outline: none; border-color: var(--purple-500); background: #fff;
+    box-shadow: 0 0 0 4px rgba(124, 58, 237, .13);
+  }
+  input::placeholder { color: #a8a4bd; }
+  input[type="number"] { -moz-appearance: textfield; padding-left: 58px; }
+  input[type="number"]::-webkit-outer-spin-button,
+  input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+  .unit {
+    position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
+    font-size: 12.5px; font-weight: 600; color: var(--muted); pointer-events: none;
+  }
+
+  .invalid { border-color: var(--danger) !important; background: #fff6f6 !important; }
+  .invalid:focus { box-shadow: 0 0 0 4px rgba(220, 38, 38, .12) !important; }
+  .err { display: block; margin-top: 7px; font-size: 12.5px; font-weight: 500; color: var(--danger); }
+
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 520px) { .row { grid-template-columns: 1fr; gap: 0; } }
+
+  /* ---------- Margin slider ---------- */
+  .margin-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .margin-val {
+    background: var(--purple-50); color: var(--purple-700);
+    border: 1px solid var(--purple-100); border-radius: 10px;
+    padding: 4px 11px; font-size: 14px; font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  input[type="range"] {
+    -webkit-appearance: none; appearance: none; width: 100%;
+    height: 6px; border-radius: 99px; margin: 10px 0 6px;
+    background: var(--purple-100); cursor: pointer;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%;
+    background: #fff; border: 5px solid var(--purple-600);
+    box-shadow: 0 2px 8px rgba(109, 40, 217, .35); cursor: grab;
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 22px; height: 22px; border-radius: 50%;
+    background: #fff; border: 5px solid var(--purple-600);
+    box-shadow: 0 2px 8px rgba(109, 40, 217, .35); cursor: grab;
+  }
+  .scale { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 13px; }
+  .chip {
+    font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+    padding: 7px 14px; border-radius: 999px;
+    border: 1.5px solid var(--line); background: #fff; color: var(--muted);
+    transition: all .15s;
+  }
+  .chip:hover { border-color: var(--purple-300); color: var(--purple-700); }
+  .chip.on { background: var(--purple-600); border-color: var(--purple-600); color: #fff; }
+
+  /* ---------- Buttons ---------- */
+  .actions { display: flex; gap: 11px; margin-top: 26px; }
+  .btn {
+    font-family: inherit; font-size: 15px; font-weight: 600; cursor: pointer;
+    padding: 14px 20px; border-radius: 13px; border: 1.5px solid transparent;
+    white-space: nowrap;
+    transition: transform .12s, box-shadow .16s, background .16s;
+  }
+  .btn:active { transform: translateY(1px); }
+  .btn-primary {
+    flex: 1; background: linear-gradient(145deg, var(--purple-500), var(--purple-700));
+    color: #fff; box-shadow: 0 8px 22px rgba(109, 40, 217, .3);
+  }
+  .btn-primary:hover { box-shadow: 0 10px 28px rgba(109, 40, 217, .42); }
+  .btn-ghost { background: #fff; border-color: var(--line); color: var(--muted); }
+  .btn-ghost:hover { border-color: var(--purple-300); color: var(--purple-700); }
+
+  @media (max-width: 430px) {
+    .shell { padding: 24px 14px 48px; }
+    .card { padding: 20px 16px; }
+    .actions { flex-direction: column; }
+    .btn { width: 100%; }
+  }
+
+  /* ---------- Results ---------- */
+  .result-stack { display: flex; flex-direction: column; gap: 18px; position: sticky; top: 24px; }
+  @media (max-width: 880px) { .result-stack { position: static; } }
+
+  .empty { text-align: center; padding: 46px 22px; }
+  .empty-icon {
+    width: 62px; height: 62px; margin: 0 auto 18px; border-radius: 19px;
+    background: var(--purple-50); color: var(--purple-500);
+    display: grid; place-items: center; font-size: 28px;
+  }
+  .empty b { display: block; font-size: 16.5px; margin-bottom: 8px; }
+  .empty p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.7; }
+
+  .hero {
+    background: linear-gradient(150deg, var(--purple-700), var(--purple-900));
+    border-radius: var(--radius); padding: 28px 26px; color: #fff;
+    box-shadow: 0 16px 42px rgba(46, 16, 101, .3);
+    position: relative; overflow: hidden;
+  }
+  .hero::after {
+    content: ''; position: absolute; width: 230px; height: 230px; border-radius: 50%;
+    background: rgba(196, 181, 253, .16); top: -110px; left: -70px;
+  }
+  .hero-svc {
+    font-size: 13px; font-weight: 500; color: var(--purple-300);
+    margin-bottom: 14px; position: relative;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .hero-lbl { font-size: 13.5px; opacity: .82; margin-bottom: 6px; position: relative; }
+  .hero-num {
+    font-size: clamp(34px, 7vw, 46px); font-weight: 700; letter-spacing: -1.4px;
+    position: relative; font-variant-numeric: tabular-nums;
+  }
+  .hero-num i {
+    display: block; font-style: normal; letter-spacing: 0;
+    font-size: 14px; font-weight: 500; opacity: .78; margin-top: 2px;
+  }
+  .hero-sub {
+    position: relative; margin-top: 16px; padding-top: 15px;
+    border-top: 1px solid rgba(255, 255, 255, .17);
+    font-size: 13px; opacity: .88; line-height: 1.65;
+  }
+
+  .lines { display: flex; flex-direction: column; }
+  .line {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+    padding: 14px 0; border-bottom: 1px dashed var(--line);
+  }
+  .line:last-child { border-bottom: 0; padding-bottom: 0; }
+  .line-k { font-size: 14px; color: var(--muted); }
+  .line-v { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .line-v small { font-size: 12px; font-weight: 500; color: var(--muted); margin-left: 5px; }
+  .line.total { border-bottom: 0; }
+  .line.total .line-k { font-weight: 600; color: var(--ink); font-size: 14.5px; }
+  .line.total .line-v { color: var(--purple-700); font-size: 18px; }
+  .profit { color: #15803d; }
+
+  /* ---------- Bars ---------- */
+  .bar {
+    display: flex; height: 13px; border-radius: 99px; overflow: hidden;
+    background: var(--purple-50); margin: 4px 0 14px;
+  }
+  .bar-cost { background: linear-gradient(90deg, var(--purple-300), #a78bfa); }
+  .bar-profit { background: linear-gradient(90deg, #4ade80, #16a34a); }
+  .legend { display: flex; gap: 20px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-left: 6px; }
+
+  .note {
+    margin-top: 18px; padding: 13px 15px; border-radius: 12px;
+    background: var(--purple-50); border: 1px solid var(--purple-100);
+    font-size: 12.5px; color: var(--purple-900); line-height: 1.7;
+  }
+  .note code {
+    font-family: ui-monospace, monospace; direction: ltr; display: inline-block;
+    background: #fff; border: 1px solid var(--purple-100);
+    border-radius: 6px; padding: 1px 6px; font-size: 12px;
+  }
+
+  .foot { text-align: center; margin-top: 38px; font-size: 12.5px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/jsx" id="app-source">
+const { useState, useMemo } = React;
+
+const MONEY = new Intl.NumberFormat('ar-SA', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money = (n) => MONEY.format(n);
+const pct = (n) => new Intl.NumberFormat('ar-SA', { maximumFractionDigits: 1 }).format(n);
+
+const BLANK = { service: '', hours: '', rate: '', extra: '', margin: 30 };
+const PRESETS = [15, 25, 30, 40, 50];
+
+function validate(f) {
+  const e = {};
+  const num = (v) => (v === '' ? NaN : Number(v));
+
+  if (!f.service.trim()) e.service = 'اكتب اسم الخدمة.';
+
+  const h = num(f.hours);
+  if (Number.isNaN(h)) e.hours = 'أدخل عدد ساعات العمل.';
+  else if (h <= 0) e.hours = 'عدد الساعات يجب أن يكون أكبر من صفر.';
+
+  const r = num(f.rate);
+  if (Number.isNaN(r)) e.rate = 'أدخل تكلفة ساعة العمل.';
+  else if (r <= 0) e.rate = 'تكلفة الساعة يجب أن تكون أكبر من صفر.';
+
+  const x = f.extra === '' ? 0 : num(f.extra);
+  if (Number.isNaN(x)) e.extra = 'أدخل رقمًا صحيحًا.';
+  else if (x < 0) e.extra = 'لا يمكن أن تكون التكاليف الإضافية سالبة.';
+
+  if (f.margin < 0 || f.margin > 95) e.margin = 'هامش الربح يجب أن يكون بين ٠٪ و ٩٥٪.';
+
+  return e;
+}
+
+function compute(f) {
+  const laborCost = Number(f.hours) * Number(f.rate);
+  const extraCost = f.extra === '' ? 0 : Number(f.extra);
+  const totalCost = laborCost + extraCost;
+  const m = f.margin / 100;
+  const price = totalCost / (1 - m);
+  const profit = price - totalCost;
+  return {
+    laborCost, extraCost, totalCost, price, profit,
+    marginPct: price > 0 ? (profit / price) * 100 : 0,
+    costShare: price > 0 ? (totalCost / price) * 100 : 100,
+  };
+}
+
+function Field({ id, label, hint, unit, error, ...rest }) {
+  return (
+    <div className="field">
+      <label htmlFor={id}>
+        {label} {hint && <span className="hint">— {hint}</span>}
+      </label>
+      <span className="input-wrap">
+        <input
+          id={id}
+          aria-invalid={!!error}
+          className={error ? 'invalid' : ''}
+          {...rest}
+        />
+        {unit && <span className="unit">{unit}</span>}
+      </span>
+      {error && <span className="err">{error}</span>}
+    </div>
+  );
+}
+
+function Empty() {
+  return (
+    <div className="card empty">
+      <div className="empty-icon">﷼</div>
+      <b>الملخص المالي سيظهر هنا</b>
+      <p>املأ بيانات الخدمة ثم اضغط «احسب سعر البيع» للحصول على السعر المقترح وتفصيل التكاليف والربح.</p>
+    </div>
+  );
+}
+
+function Results({ r, service, margin }) {
+  const costShare = Math.max(0, Math.min(100, r.costShare));
+  return (
+    <React.Fragment>
+      <div className="hero">
+        <div className="hero-svc">{service}</div>
+        <div className="hero-lbl">سعر البيع المقترح</div>
+        <div className="hero-num">{money(r.price)}<i>ريال سعودي</i></div>
+        <div className="hero-sub">
+          بهامش ربح {pct(margin)}٪ على سعر البيع، يتبقى لك {money(r.profit)} ريال كصافي ربح متوقع قبل الضرائب.
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="card-title">
+          <span className="step">٢</span>
+          <b>الملخص المالي</b>
+        </div>
+
+        <div className="bar">
+          <div className="bar-cost" style={{ width: costShare + '%' }} />
+          <div className="bar-profit" style={{ width: (100 - costShare) + '%' }} />
+        </div>
+        <div className="legend">
+          <span><i style={{ background: '#a78bfa' }} />التكاليف {pct(costShare)}٪</span>
+          <span><i style={{ background: '#16a34a' }} />الربح {pct(100 - costShare)}٪</span>
+        </div>
+
+        <div className="lines">
+          <div className="line">
+            <span className="line-k">تكلفة ساعات العمل</span>
+            <span className="line-v"><small>ر.س</small>{money(r.laborCost)}</span>
+          </div>
+          <div className="line">
+            <span className="line-k">التكاليف الإضافية</span>
+            <span className="line-v"><small>ر.س</small>{money(r.extraCost)}</span>
+          </div>
+          <div className="line total">
+            <span className="line-k">إجمالي تكلفة تنفيذ الخدمة</span>
+            <span className="line-v"><small>ر.س</small>{money(r.totalCost)}</span>
+          </div>
+          <div className="line">
+            <span className="line-k">سعر البيع المقترح</span>
+            <span className="line-v"><small>ر.س</small>{money(r.price)}</span>
+          </div>
+          <div className="line">
+            <span className="line-k">صافي الربح المتوقع قبل الضرائب</span>
+            <span className="line-v profit"><small>ر.س</small>{money(r.profit)}</span>
+          </div>
+          <div className="line">
+            <span className="line-k">نسبة هامش الربح</span>
+            <span className="line-v profit">{pct(r.marginPct)}٪</span>
+          </div>
+        </div>
+
+        <div className="note">
+          يُحسب السعر بمعادلة هامش الربح على سعر البيع: <code>السعر = التكلفة ÷ (1 − الهامش)</code> — وليس نسبة زيادة على التكلفة.
+        </div>
+      </div>
+    </React.Fragment>
+  );
+}
+
+function App() {
+  const [form, setForm] = useState(BLANK);
+  const [errors, setErrors] = useState({});
+  const [result, setResult] = useState(null);
+
+  const set = (key) => (ev) => {
+    const value = key === 'margin' ? Number(ev.target.value) : ev.target.value;
+    const next = { ...form, [key]: value };
+    setForm(next);
+    if (result) {
+      const e = validate(next);
+      setErrors(e);
+      setResult(Object.keys(e).length ? null : compute(next));
+    } else if (errors[key]) {
+      setErrors((prev) => {
+        const copy = { ...prev };
+        delete copy[key];
+        return copy;
+      });
+    }
+  };
+
+  const setMargin = (v) => {
+    const next = { ...form, margin: v };
+    setForm(next);
+    if (result) {
+      const e = validate(next);
+      setErrors(e);
+      setResult(Object.keys(e).length ? null : compute(next));
+    }
+  };
+
+  const submit = (ev) => {
+    ev.preventDefault();
+    const e = validate(form);
+    setErrors(e);
+    setResult(Object.keys(e).length ? null : compute(form));
+  };
+
+  const reset = () => {
+    setForm(BLANK);
+    setErrors({});
+    setResult(null);
+  };
+
+  const liveTotal = useMemo(() => {
+    const h = Number(form.hours), r = Number(form.rate);
+    const x = form.extra === '' ? 0 : Number(form.extra);
+    if (!h || !r || h <= 0 || r <= 0 || Number.isNaN(x) || x < 0) return null;
+    return h * r + x;
+  }, [form.hours, form.rate, form.extra]);
+
+  return (
+    <div className="shell">
+      <header className="head">
+        <div className="logo">
+          <span className="logo-mark">﷼</span>
+          <span className="logo-name">سعّرها</span>
+        </div>
+        <h1>سعّر خدمتك <span>بثقة</span>، لا بالتخمين</h1>
+        <p>أداة بسيطة للمستقلين وأصحاب المشاريع الصغيرة: أدخل تكاليفك وهامش الربح الذي تستهدفه، واحصل فورًا على سعر البيع المقترح وملخص مالي واضح.</p>
+      </header>
+
+      <div className="grid">
+        <form className="card" onSubmit={submit} noValidate>
+          <div className="card-title">
+            <span className="step">١</span>
+            <b>بيانات الخدمة والتكاليف</b>
+          </div>
+
+          <Field
+            id="service"
+            label="اسم الخدمة"
+            type="text"
+            placeholder="مثال: تصميم هوية بصرية كاملة"
+            value={form.service}
+            onChange={set('service')}
+            error={errors.service}
+            maxLength={80}
+          />
+
+          <div className="row">
+            <Field
+              id="hours"
+              label="عدد ساعات العمل"
+              type="number"
+              min="0"
+              step="0.5"
+              inputMode="decimal"
+              placeholder="20"
+              unit="ساعة"
+              value={form.hours}
+              onChange={set('hours')}
+              error={errors.hours}
+            />
+            <Field
+              id="rate"
+              label="تكلفة ساعة العمل"
+              type="number"
+              min="0"
+              step="1"
+              inputMode="decimal"
+              placeholder="150"
+              unit="ر.س"
+              value={form.rate}
+              onChange={set('rate')}
+              error={errors.rate}
+            />
+          </div>
+
+          <Field
+            id="extra"
+            label="التكاليف الإضافية"
+            hint="أدوات، اشتراكات، مقاولون… اتركها فارغة إن لم توجد"
+            type="number"
+            min="0"
+            step="1"
+            inputMode="decimal"
+            placeholder="0"
+            unit="ر.س"
+            value={form.extra}
+            onChange={set('extra')}
+            error={errors.extra}
+          />
+
+          <div className="field">
+            <div className="margin-head">
+              <label htmlFor="margin" style={{ marginBottom: 0 }}>هامش الربح المستهدف</label>
+              <span className="margin-val">{pct(form.margin)}٪</span>
+            </div>
+            <input
+              id="margin"
+              type="range"
+              min="0"
+              max="95"
+              step="1"
+              value={form.margin}
+              onChange={set('margin')}
+            />
+            <div className="scale"><span>٠٪</span><span>٩٥٪</span></div>
+            <div className="chips">
+              {PRESETS.map((p) => (
+                <button
+                  type="button"
+                  key={p}
+                  className={'chip' + (form.margin === p ? ' on' : '')}
+                  onClick={() => setMargin(p)}
+                >
+                  {pct(p)}٪
+                </button>
+              ))}
+            </div>
+            {errors.margin && <span className="err">{errors.margin}</span>}
+          </div>
+
+          {liveTotal !== null && (
+            <div className="note">
+              إجمالي التكلفة الحالية: <b>{money(liveTotal)} ر.س</b>
+            </div>
+          )}
+
+          <div className="actions">
+            <button type="submit" className="btn btn-primary">احسب سعر البيع</button>
+            <button type="button" className="btn btn-ghost" onClick={reset}>تفريغ الحقول</button>
+          </div>
+        </form>
+
+        <div className="result-stack">
+          {result
+            ? <Results r={result} service={form.service.trim()} margin={form.margin} />
+            : <Empty />}
+        </div>
+      </div>
+
+      <p className="foot">جميع المبالغ بالريال السعودي · الأرباح معروضة قبل الضرائب والزكاة</p>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+
+<script>
+  // Newer @babel/standalone defaults JSX to the automatic runtime, which emits a bare
+  // `import` and breaks in a plain script. Pin the classic runtime instead.
+  const source = document.getElementById('app-source').textContent;
+  const { code } = Babel.transform(source, { presets: [['react', { runtime: 'classic' }]] });
+  new Function(code)();
+</script>
+</body>
+</html>
